@@ -1,5 +1,6 @@
 package com.example.cs492finalproject.data.model
 
+// A recipe is nested within the meals array, so Moshi cannot parse them here
 data class Recipe(
     val id: String,
     val name: String? = null,
@@ -13,4 +14,7 @@ data class Recipe(
     val sourceUrl: String? = null,
 )
 
-data class Ingredient(val name: String, val measure: String)
+data class Ingredient(
+    val name: String,
+    val measure: String
+)
