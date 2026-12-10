@@ -5,7 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.cs492finalproject.data.mock.MockRecipes
-import com.example.cs492finalproject.ui.recipe.RecipeScreen
+import com.example.cs492finalproject.ui.navigation.AppNavHost
 import com.example.cs492finalproject.ui.theme.RecipeAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             RecipeAppTheme {
-                RecipeScreen(recipeId = MockRecipes.arrabiata.id)
+                AppNavHost(startRecipeId = MockRecipes.arrabiata.id)
             }
         }
     }

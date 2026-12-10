@@ -8,25 +8,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,8 +48,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,15 +62,23 @@ import com.example.cs492finalproject.data.model.Ingredient
 import com.example.cs492finalproject.data.model.Recipe
 import com.example.cs492finalproject.ui.components.LoadingView
 import com.example.cs492finalproject.ui.components.MessageView
+import com.example.cs492finalproject.ui.reviews.ReviewsEvent
+import com.example.cs492finalproject.ui.reviews.ReviewsUiState
+import com.example.cs492finalproject.ui.reviews.ReviewsViewModel
+import com.example.cs492finalproject.ui.reviews.reviewsSection
 import com.example.cs492finalproject.ui.theme.StepNumberStyle
 
 @Composable
 fun RecipeScreen(
     recipeId: String,
     onBack: (() -> Unit)? = null,
+    onProfileClick: () -> Unit = {},
     viewModel: RecipeViewModel = viewModel(key = recipeId, factory = RecipeViewModel.factory(recipeId)),
+    reviewsViewModel: ReviewsViewModel = viewModel(key = "reviews-$recipeId", factory = ReviewsViewModel.factory(recipeId)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val engagement by viewModel.engagement.collectAsStateWithLifecycle()
+    val reviews by reviewsViewModel.uiState.collectAsStateWithLifecycle()
 
     Box(
         Modifier
@@ -75,7 +93,25 @@ fun RecipeScreen(
                 onAction = viewModel::load,
                 modifier = Modifier.align(Alignment.Center),
             )
-            is RecipeUiState.Success -> RecipeContent(recipe = s.recipe)
+            is RecipeUiState.Success -> RecipeContent(
+                recipe = s.recipe,
+                engagement = engagement,
+                onLikeClick = { if (engagement.isSignedIn) viewModel.toggleLike() else onProfileClick() },
+                onFavoriteClick = { if (engagement.isSignedIn) viewModel.toggleFavorite() else onProfileClick() },
+                reviews = reviews,
+                onReviewsEvent = reviewsViewModel::onEvent,
+                onSignInClick = onProfileClick,
+            )
+        }
+
+        FilledTonalIconButton(
+            onClick = onProfileClick,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(12.dp),
+        ) {
+            Icon(Icons.Filled.Person, contentDescription = "Your profile")
         }
 
         if (onBack != null) {
@@ -92,7 +128,15 @@ fun RecipeScreen(
 }
 
 @Composable
-private fun RecipeContent(recipe: Recipe) {
+private fun RecipeContent(
+    recipe: Recipe,
+    engagement: EngagementUiState,
+    onLikeClick: () -> Unit,
+    onFavoriteClick: () -> Unit,
+    reviews: ReviewsUiState,
+    onReviewsEvent: (ReviewsEvent) -> Unit,
+    onSignInClick: () -> Unit,
+) {
     val uriHandler = LocalUriHandler.current
     val listState = rememberLazyListState()
     val heroScrolledAway by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -103,6 +147,7 @@ private fun RecipeContent(recipe: Recipe) {
             state = listState,
         ) {
             item { Hero(recipe) }
+            item { EngagementRow(engagement, onLikeClick = onLikeClick, onFavoriteClick = onFavoriteClick) }
 
             section(
                 title = "Ingredients",
@@ -148,6 +193,8 @@ private fun RecipeContent(recipe: Recipe) {
                 }
             }
 
+            reviewsSection(state = reviews, onEvent = onReviewsEvent, onSignInClick = onSignInClick)
+
             item { Spacer(Modifier.navigationBarsPadding().height(24.dp)) }
         }
 
@@ -159,6 +206,65 @@ private fun RecipeContent(recipe: Recipe) {
                     .background(MaterialTheme.colorScheme.background)
             )
         }
+    }
+}
+
+@Composable
+private fun EngagementRow(
+    engagement: EngagementUiState,
+    onLikeClick: () -> Unit,
+    onFavoriteClick: () -> Unit,
+) {
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ToggleButton(
+                selected = engagement.isLiked,
+                onClick = onLikeClick,
+                icon = Icons.Filled.ThumbUp,
+                label = when {
+                    engagement.likeCount > 0 -> "${engagement.likeCount} ${if (engagement.likeCount == 1L) "like" else "likes"}"
+                    engagement.isLiked -> "Liked"
+                    else -> "Like"
+                },
+                description = if (engagement.isLiked) "Remove your like" else "Like this recipe",
+            )
+            ToggleButton(
+                selected = engagement.isFavorite,
+                onClick = onFavoriteClick,
+                icon = if (engagement.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                label = if (engagement.isFavorite) "Favorited" else "Favorite",
+                description = if (engagement.isFavorite) "Remove from favorites" else "Add to favorites",
+            )
+        }
+        engagement.error?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleButton(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    label: String,
+    description: String,
+) {
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label)
+    }
+    val modifier = Modifier.semantics { contentDescription = description }
+    if (selected) {
+        FilledTonalButton(onClick = onClick, modifier = modifier, content = content)
+    } else {
+        OutlinedButton(onClick = onClick, modifier = modifier, content = content)
     }
 }
 
@@ -253,7 +359,7 @@ private fun FactPill(text: String, emphasized: Boolean) {
 }
 
 @Composable
-private fun FallbackText(text: String) {
+internal fun FallbackText(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
@@ -262,7 +368,7 @@ private fun FallbackText(text: String) {
     )
 }
 
-private fun LazyListScope.section(title: String, trailing: String? = null) {
+internal fun LazyListScope.section(title: String, trailing: String? = null) {
     item {
         Row(
             modifier = Modifier
