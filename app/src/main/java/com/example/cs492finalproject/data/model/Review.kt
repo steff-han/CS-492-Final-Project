@@ -24,3 +24,11 @@ data class ReviewInput(
     val rating: Int,
     val body: String?,
 )
+
+@Serializable
+data class RecipeRating(
+    @SerialName("recipe_id") val recipeId: String,
+    val rating: Int,
+)
+
+data class RatingSummary(val average: Double, val count: Int)

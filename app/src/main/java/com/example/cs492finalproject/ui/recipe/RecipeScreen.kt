@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.example.cs492finalproject.data.RecipeRepository
 import com.example.cs492finalproject.data.model.Ingredient
 import com.example.cs492finalproject.data.model.Recipe
 import com.example.cs492finalproject.ui.components.LoadingView
@@ -71,9 +72,10 @@ import com.example.cs492finalproject.ui.theme.StepNumberStyle
 @Composable
 fun RecipeScreen(
     recipeId: String,
+    recipeRepository: RecipeRepository,
     onBack: (() -> Unit)? = null,
     onProfileClick: () -> Unit = {},
-    viewModel: RecipeViewModel = viewModel(key = recipeId, factory = RecipeViewModel.factory(recipeId)),
+    viewModel: RecipeViewModel = viewModel(key = recipeId, factory = RecipeViewModel.factory(recipeId, recipeRepository)),
     reviewsViewModel: ReviewsViewModel = viewModel(key = "reviews-$recipeId", factory = ReviewsViewModel.factory(recipeId)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

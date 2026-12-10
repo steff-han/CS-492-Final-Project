@@ -8,7 +8,6 @@ import com.example.cs492finalproject.data.AuthRepository
 import com.example.cs492finalproject.data.RecipeRepository
 import com.example.cs492finalproject.data.SavedRecipesRepository
 import com.example.cs492finalproject.data.attempt
-import com.example.cs492finalproject.data.mock.MockRecipeRepository
 import com.example.cs492finalproject.data.model.AuthState
 import com.example.cs492finalproject.data.model.Recipe
 import com.example.cs492finalproject.data.userMessage
@@ -61,7 +60,7 @@ class RecipeViewModel(
     fun load() {
         _uiState.value = RecipeUiState.Loading
         viewModelScope.launch {
-            _uiState.value = attempt { recipeRepository.getRecipe(recipeId) }.fold(
+            _uiState.value = attempt { recipeRepository.getRecipe(recipeId).getOrThrow() }.fold(
                 onSuccess = { recipe ->
                     recipe?.let { RecipeUiState.Success(it) }
                         ?: RecipeUiState.Error("This recipe isn't available anymore.")
@@ -117,7 +116,7 @@ class RecipeViewModel(
     companion object {
         fun factory(
             recipeId: String,
-            recipeRepository: RecipeRepository = MockRecipeRepository(),
+            recipeRepository: RecipeRepository,
             savedRecipesRepository: SavedRecipesRepository = SavedRecipesRepository(),
             authRepository: AuthRepository = AuthRepository(),
         ) = viewModelFactory {

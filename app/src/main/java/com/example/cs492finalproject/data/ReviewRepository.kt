@@ -1,5 +1,7 @@
 package com.example.cs492finalproject.data
 
+import com.example.cs492finalproject.data.model.RatingSummary
+import com.example.cs492finalproject.data.model.RecipeRating
 import com.example.cs492finalproject.data.model.Review
 import com.example.cs492finalproject.data.model.ReviewInput
 import com.example.cs492finalproject.data.supabase.Supabase
@@ -23,6 +25,15 @@ class ReviewRepository(private val supabase: SupabaseClient = Supabase.client) {
             onConflict = "recipe_id,user_id"
             select(REVIEW_COLUMNS)
         }.decodeSingle()
+
+    suspend fun ratingSummaries(recipeIds: List<String>): Map<String, RatingSummary> {
+        if (recipeIds.isEmpty()) return emptyMap()
+        return reviews.select(Columns.list("recipe_id", "rating")) {
+            filter { isIn("recipe_id", recipeIds) }
+        }.decodeList<RecipeRating>()
+            .groupBy { it.recipeId }
+            .mapValues { (_, ratings) -> RatingSummary(ratings.map { it.rating }.average(), ratings.size) }
+    }
 
     suspend fun deleteReview(reviewId: String) {
         reviews.delete { filter { eq("id", reviewId) } }
