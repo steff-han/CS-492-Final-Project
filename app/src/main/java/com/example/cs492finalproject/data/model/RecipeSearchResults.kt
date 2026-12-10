@@ -17,5 +17,3 @@ data class RecipeSearchResults(
     // search.php?s=<QUERY> returns an array called "meal" of recipe objects
     @Json(name = "meals") val recipesList: List<Recipe>? // Return null when search has no matches
 )
-
-// I don't think I need an adapter class?

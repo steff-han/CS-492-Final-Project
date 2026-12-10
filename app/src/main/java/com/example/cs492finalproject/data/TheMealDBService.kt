@@ -2,6 +2,7 @@ package com.example.cs492finalproject.data
 
 import com.example.cs492finalproject.data.model.Recipe
 import com.example.cs492finalproject.data.model.RecipeSearchResults
+import com.example.cs492finalproject.data.model.TheMealDBRecipeSearchResultsJsonAdapter
 import com.squareup.moshi.Moshi
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -24,18 +25,20 @@ interface TheMealDBService {
     ): Response<RecipeSearchResults>
 
     /** GET ONE RECIPE FILTER QUERY **/
-//    @GET("lookup.php")
-//    suspend fun lookupRecipe(
-//        @Query("i") id: String
-//    ): Response<Recipe>
+    // We reuse RecipeSearchResults because lookup.php returns a meal array for some reason
+    @GET("lookup.php")
+    suspend fun getRecipe(
+        @Query("i") id: String
+    ): Response<RecipeSearchResults>
 
     companion object {
         private const val BASE_URL = "https://www.themealdb.com/api/json/v1/1/"
 
         fun create(): TheMealDBService {
             val moshi = Moshi.Builder()
-                // Add TheMealDBRecipeJsonAdapter
-                // Add TheMealDBRecipeJsonAdapte
+                // Moshi will parse the array of recipes returned by the API into corresponding Kotlin objects
+                .add(TheMealDBRecipeSearchResultsJsonAdapter())
+                .build()
             return Retrofit.Builder()
                 .baseUrl(BASE_URL)
                 // Let Retrofit's Moshi converter handle JSON parsing for us

@@ -7,15 +7,17 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.cs492finalproject.data.RecipeRepository
 import com.example.cs492finalproject.data.mock.MockRecipeRepository
 import com.example.cs492finalproject.data.model.Recipe
+import com.example.cs492finalproject.data.model.RecipeSearchResults
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+// There are 3 states the UI can be in
 sealed interface RecipeUiState {
     data object Loading : RecipeUiState
-    data class Success(val recipe: Recipe) : RecipeUiState
+    data class Success(val recipe: Result<RecipeSearchResults>) : RecipeUiState
     data class Error(val message: String) : RecipeUiState
 }
 
@@ -27,10 +29,12 @@ class RecipeViewModel(
     private val _uiState = MutableStateFlow<RecipeUiState>(RecipeUiState.Loading)
     val uiState: StateFlow<RecipeUiState> = _uiState.asStateFlow()
 
+    // Start loading when the screen first opens
     init {
         load()
     }
 
+    // Try to get the test recipe when the screen first loads
     fun load() {
         _uiState.value = RecipeUiState.Loading
         viewModelScope.launch {
